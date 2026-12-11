@@ -1,0 +1,15 @@
+[package]
+name = "dms-capture"
+version = "1.0.0"
+edition = "2021"
+description = "Screenshot helper for the DMS Capture plugin"
+license = "MIT"
+repository = "https://github.com/Matnazar-Matnazarov/dms-capture"
+
+[dependencies]
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"

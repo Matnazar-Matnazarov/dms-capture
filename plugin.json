@@ -1,0 +1,14 @@
+{
+    "id": "dmsCapture",
+    "name": "Capture",
+    "description": "Screenshots from the bar: region, window, screen, scrolling and fixed-size captures, a delay timer, recent captures with copy, open and trash. Built on dms screenshot.",
+    "version": "1.0.0",
+    "author": "Matnazar Matnazarov",
+    "license": "MIT",
+    "icon": "screenshot_region",
+    "type": "widget",
+    "component": "./Capture.qml",
+    "settings": "./CaptureSettings.qml",
+    "requires_dms": ">=2.0.0",
+    "permissions": ["settings_read", "settings_write", "process"]
+}
