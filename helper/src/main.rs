@@ -23,6 +23,16 @@ struct Opts {
     notify: bool,
 }
 
+/// The settings field takes "~/Pictures": no shell expands it for us.
+fn expand_home(path: &str) -> PathBuf {
+    let home = env::var("HOME").unwrap_or_default();
+    match path.strip_prefix('~') {
+        Some("") => PathBuf::from(home),
+        Some(rest) if rest.starts_with('/') => PathBuf::from(format!("{home}{rest}")),
+        _ => PathBuf::from(path),
+    }
+}
+
 fn parse_size(s: &str) -> Option<(u32, u32)> {
     let (w, h) = s.to_lowercase().split_once('x').map(|(a, b)| (a.to_string(), b.to_string()))?;
     let (w, h): (u32, u32) = (w.trim().parse().ok()?, h.trim().parse().ok()?);
@@ -53,7 +63,7 @@ fn parse(args: &[String]) -> Result<Opts, String> {
             "--cursor" => o.cursor = true,
             "--format" => o.format = next(&mut i, "--format")?,
             "--quality" => o.quality = next(&mut i, "--quality")?.parse().map_err(|_| "bad --quality")?,
-            "--dir" => o.dir = Some(PathBuf::from(next(&mut i, "--dir")?)),
+            "--dir" => o.dir = Some(expand_home(&next(&mut i, "--dir")?)),
             "--no-clipboard" => o.clipboard = false,
             "--no-file" => o.file = false,
             "--no-notify" => o.notify = false,
@@ -142,9 +152,10 @@ fn capture_dir(o: &Opts) -> PathBuf {
     })
 }
 
+/// A readable local time for file names, to the millisecond so quick shots do not overwrite each other.
 fn timestamp() -> String {
-    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    secs.to_string()
+    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    run_text("date", &["+%Y-%m-%d_%H-%M-%S"]).map(|t| format!("{t}.{:03}", since.subsec_millis())).unwrap_or_else(|_| since.as_millis().to_string())
 }
 
 fn json_str(s: &str) -> String {
@@ -226,7 +237,7 @@ fn list(args: &[String]) -> Result<(), String> {
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
-            "--dir" => { i += 1; dir = PathBuf::from(args.get(i).ok_or("--dir needs a value")?); }
+            "--dir" => { i += 1; dir = expand_home(args.get(i).ok_or("--dir needs a value")?); }
             "--limit" => { i += 1; limit = args.get(i).and_then(|v| v.parse().ok()).ok_or("bad --limit")?; }
             o => return Err(format!("unknown option '{o}'")),
         }
@@ -322,6 +333,18 @@ mod tests {
     fn parses_output_list() {
         let o = parse_outputs("eDP-1: 1920x1080+0+0 scale=2 transform=normal\nDP-1: 2560x1440+1920+0 scale=1");
         assert_eq!(o, vec![(0, 0, 1920, 1080), (1920, 0, 2560, 1440)]);
+    }
+    #[test]
+    fn tilde_in_dir_is_expanded() {
+        let home = env::var("HOME").unwrap_or_default();
+        assert_eq!(parse(&v(&["full", "--dir", "~/Shots"])).unwrap().dir.unwrap(), PathBuf::from(format!("{home}/Shots")));
+        assert_eq!(expand_home("/a/~b"), PathBuf::from("/a/~b"));
+    }
+    #[test]
+    fn file_names_are_readable_and_distinct() {
+        let a = timestamp();
+        sleep(Duration::from_millis(5));
+        assert!(a.len() == "2026-12-13_10-00-00.000".len() && a != timestamp());
     }
     #[test]
     fn escapes_json() { assert_eq!(json_str("a\"b\\c\n"), "\"a\\\"b\\\\c\\n\""); }
