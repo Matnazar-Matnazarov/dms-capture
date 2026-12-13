@@ -145,6 +145,21 @@ fn run_text(cmd: &str, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
+/// The reason out of `{"status":"error","error":"..."}`, which `dms screenshot` prints when it fails.
+fn error_reason(json: &str) -> Option<String> {
+    let rest = json.split_once("\"error\":\"")?.1;
+    rest.split_once('"').map(|(reason, _)| reason.to_string()).filter(|r| !r.is_empty())
+}
+
+fn dms_shot(o: &Opts) -> Result<String, String> {
+    let out = Command::new("dms").args(dms_args(o)).stderr(Stdio::inherit()).output().map_err(|e| format!("dms: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if !out.status.success() {
+        return Err(error_reason(&text).unwrap_or_else(|| format!("dms screenshot exited with {}", out.status)));
+    }
+    Ok(text)
+}
+
 fn capture_dir(o: &Opts) -> PathBuf {
     o.dir.clone().unwrap_or_else(|| {
         let home = env::var("HOME").unwrap_or_default();
@@ -224,7 +239,11 @@ fn shot(args: &[String]) -> Result<(), String> {
     let json = if o.mode == "size" {
         fixed_size(&o)?
     } else {
-        run_text("dms", &dms_args(&o).iter().map(String::as_str).collect::<Vec<_>>())?
+        // `dms screenshot` does not create a missing folder.
+        if let Some(d) = &o.dir {
+            fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+        }
+        dms_shot(&o)?
     };
     println!("{json}");
     Ok(())
@@ -345,6 +364,11 @@ mod tests {
         let a = timestamp();
         sleep(Duration::from_millis(5));
         assert!(a.len() == "2026-12-13_10-00-00.000".len() && a != timestamp());
+    }
+    #[test]
+    fn reads_the_reason_of_a_failed_capture() {
+        assert_eq!(error_reason(r#"{"status":"error","error":"no outputs"}"#).as_deref(), Some("no outputs"));
+        assert_eq!(error_reason("garbage"), None);
     }
     #[test]
     fn escapes_json() { assert_eq!(json_str("a\"b\\c\n"), "\"a\\\"b\\\\c\\n\""); }
