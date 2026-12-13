@@ -207,7 +207,8 @@ PluginComponent {
                                     clip: true
                                     Image {
                                         anchors.fill: parent
-                                        source: "file://" + thumb.modelData.path
+                                        // A "#" or "?" in a folder name would otherwise cut the URL short.
+                                        source: "file://" + thumb.modelData.path.split("/").map(encodeURIComponent).join("/")
                                         sourceSize.width: 240
                                         fillMode: Image.PreserveAspectCrop
                                         asynchronous: true
