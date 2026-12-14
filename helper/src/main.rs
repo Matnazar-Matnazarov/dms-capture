@@ -221,7 +221,7 @@ fn fixed_size(o: &Opts) -> Result<String, String> {
     }
     if o.clipboard {
         if let Ok(f) = fs::File::open(&path) {
-            let _ = Command::new("wl-copy").args(["-t", if ext == "png" { "image/png" } else { "image/jpeg" }]).stdin(f).status();
+            let _ = Command::new("dms").args(["cl", "copy", "-t", if ext == "png" { "image/png" } else { "image/jpeg" }]).stdin(f).status();
         }
     }
     let p = path.display().to_string();

@@ -22,7 +22,7 @@ git clone https://github.com/Matnazar-Matnazarov/dms-capture ~/.config/dms/plugi
 dms ipc call plugin-scan scan && dms ipc call plugins enable dmsCapture
 ```
 
-Add **Capture** to a bar in **Settings → Widgets**. Needs `cargo` to build, and `slurp`, `grim` and `wl-clipboard` for fixed-size captures.
+Add **Capture** to a bar in **Settings → Widgets**. Needs `cargo` to build, and `slurp` and `grim` for fixed-size captures.
 
 ## Helper
 
