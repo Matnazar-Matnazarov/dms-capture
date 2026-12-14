@@ -18,7 +18,7 @@ PluginComponent {
     readonly property int quality: pluginData.quality ?? 90
     readonly property bool copyToClipboard: pluginData.clipboard ?? true
 
-    // Choices made in the popout and remembered for the session.
+    // Choices made in the popout, remembered across restarts.
     property int delay: 0
     property bool cursor: false
     property int sizeIndex: 1
@@ -38,6 +38,20 @@ PluginComponent {
         { mode: "size", icon: "crop_free", label: "Fixed size" },
         { mode: "scroll", icon: "swap_vert", label: "Scrolling" }
     ]
+
+    // Popout choices survive a shell restart.
+    function choose(key, value) {
+        root[key] = value;
+        if (pluginService) pluginService.savePluginState(pluginId, key, value);
+    }
+    function restoreChoices() {
+        if (!pluginService) return;
+        for (const key of ["delay", "sizeIndex", "cursor"]) {
+            const v = pluginService.loadPluginState(pluginId, key, null);
+            if (v !== null) root[key] = v;
+        }
+    }
+    onPluginServiceChanged: restoreChoices()
 
     function capture(mode) {
         if (busy) return;
@@ -102,7 +116,7 @@ PluginComponent {
         }
     }
 
-    Component.onCompleted: refreshRecent()
+    Component.onCompleted: { restoreChoices(); refreshRecent(); }
 
     // ── Bar ──
     component PillContent: DIcon {
@@ -171,7 +185,7 @@ PluginComponent {
                         arrowKeysSelect: false
                         model: root.delays.map(d => d === 0 ? "None" : d + " s")
                         currentIndex: root.delays.indexOf(root.delay)
-                        onSelectionChanged: (index, selected) => { if (selected) root.delay = root.delays[index]; }
+                        onSelectionChanged: (index, selected) => { if (selected) root.choose("delay", root.delays[index]); }
                     }
                 }
 
@@ -185,7 +199,7 @@ PluginComponent {
                         arrowKeysSelect: false
                         model: root.sizes.map(s => s.replace("x", "×"))
                         currentIndex: root.sizeIndex
-                        onSelectionChanged: (index, selected) => { if (selected) root.sizeIndex = index; }
+                        onSelectionChanged: (index, selected) => { if (selected) root.choose("sizeIndex", index); }
                     }
                 }
 
@@ -193,7 +207,7 @@ PluginComponent {
                     width: parent.width
                     text: "Include the mouse pointer"
                     checked: root.cursor
-                    onToggled: checked => root.cursor = checked
+                    onToggled: checked => root.choose("cursor", checked)
                 }
 
                 Column {
