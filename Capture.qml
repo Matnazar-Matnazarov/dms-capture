@@ -80,6 +80,17 @@ PluginComponent {
             if (code !== 0 && !root.lastError) root.lastError = "Capture cancelled";
             root.refreshRecent();
         }
+        // A missing program reports no exit, only that it is not running.
+        property bool launched: false
+        onStarted: launched = true
+        onRunningChanged: {
+            if (running) return;
+            if (!launched) {
+                root.busy = false;
+                root.lastError = "dms-capture is not installed: run install.sh";
+            }
+            launched = false;
+        }
     }
 
     Process {
